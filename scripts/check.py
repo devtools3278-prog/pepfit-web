@@ -17,11 +17,16 @@ def dest(link,base):
  t=ROOT/u.path.lstrip('/') if u.path.startswith('/') else base.parent/u.path
  if t.is_dir():t=t/'index.html'
  return t
+required_routes=('privacy','terms','methodology','medical-disclaimer')
+for route in required_routes:
+ assert (ROOT/route/'index.html').is_file(), f'Missing required page: {route}'
 pages=list(ROOT.rglob('index.html'))
 for p in pages:
  c=Check();c.feed(p.read_text())
  assert c.headings==1, (p,c.headings)
  assert 'main' in c.ids,p
+ for route in required_routes:
+  assert f'/{route}/' in c.links, (p,route,'missing shared footer link')
  for link in c.links:
   target=dest(link,p)
   if target:
