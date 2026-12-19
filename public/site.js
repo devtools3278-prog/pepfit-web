@@ -8,5 +8,5 @@ if (menu && nav) {
     nav.dataset.open = String(!open);
   });
   nav.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
-  document.addEventListener('keydown', e => { if(e.key==='Escape') { closeMenu(); menu.focus(); } });
+  document.addEventListener('keydown', e => { if(e.key==='Escape' && menu.getAttribute('aria-expanded')==='true') { closeMenu(); menu.focus(); } });
 }

@@ -65,7 +65,7 @@
 </section>
 <section aria-labelledby="section-4">
 <h2 id="section-4">Apple Health and Health Connect</h2>
-<p>The initial release does not request access to Apple Health (HealthKit) or Android Health Connect. Platform-health records imported by earlier test builds remain local and are excluded from synchronization and AI requests. If a future release integrates either service, we will update this notice and request applicable permissions separately.</p>
+<p>The initial release does not request access to Apple Health (HealthKit) or Android Health Connect. Previously imported platform-health records remain local and are excluded from synchronization and AI requests. If a future release integrates either service, we will update this notice and request applicable permissions separately.</p>
 </section>
 <section aria-labelledby="section-5">
 <h2 id="section-5">Food search, barcodes and nutrition</h2>
@@ -87,7 +87,7 @@
 </section>
 <section aria-labelledby="section-7">
 <h2 id="section-7">Optional cloud backup and cross-device synchronization</h2>
-<p>This section describes the separately controlled cloud-backup feature if and when it is made available after rollout approval. Cloud sync is off by default, requires a verified account, a supported build, and an explicit decision to enable it on each device. Signing in alone does not turn it on. While this service is disabled, PepFit does not upload the local structured health database for backup or synchronization.</p>
+<p>This section describes the separately controlled cloud-backup feature where available. Cloud sync is off by default, requires a verified account, a supported build, and an explicit decision to enable it on each device. Signing in alone does not turn it on. While this service is disabled, PepFit does not upload the local structured health database for backup or synchronization.</p>
 <p>When enabled, Supabase receives structured information linked to your online account: compound identities, protocol schedules and revisions, logged doses and recorded outcomes, injection sites/routes, inventory and stock movements, manually recorded weight, nutrition, fluids, body measurements, activity, symptoms, check-ins, journal notes, structured lab values and applicable cycle/cost entries. We also process record identifiers, dates, versions, device sync state, consent status and deletion markers to reconcile changes and restore records on enabled devices.</p>
 <p>Cloud sync excludes original photographs, scanned or attached files, PDFs, images, thumbnails, filenames and file paths, AI conversation history, and samples imported directly from Apple Health or Health Connect. Device preferences and notification settings remain local. The separate AI service can transmit a specifically selected image at your request as explained above.</p>
 <ul>
