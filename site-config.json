@@ -13,10 +13,10 @@
   "managedBackupRetention": "",
   "supportRetention": "",
   "affiliateDisclosure": "",
-  "cloudSyncAvailable": false,
+  "cloudSyncAvailable": true,
   "businessName": "FrameMint",
   "businessType": "Udyam-registered sole proprietorship",
-  "databaseRegion": "",
+  "databaseRegion": "US East (Northern Virginia), United States",
   "releaseDataFlowsVerified": false,
   "addressOmissionApproved": false
 }
