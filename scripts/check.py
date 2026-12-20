@@ -17,12 +17,15 @@ def dest(link,base):
  t=ROOT/u.path.lstrip('/') if u.path.startswith('/') else base.parent/u.path
  if t.is_dir():t=t/'index.html'
  return t
-required_routes=('privacy','terms','methodology','medical-disclaimer','ai-usage')
+required_routes=('privacy','terms','methodology','medical-disclaimer','ai-usage','consumer-health-privacy','delete-account','support')
 for route in required_routes:
  assert (ROOT/route/'index.html').is_file(), f'Missing required page: {route}'
 pages=list(ROOT.rglob('index.html'))
 for p in pages:
- c=Check();c.feed(p.read_text())
+ html=p.read_text(); c=Check();c.feed(html)
+ assert 'framemint' not in html.lower(), (p,'obsolete operator')
+ if 'Disallow: /' not in (ROOT/'robots.txt').read_text():
+  assert 'class="placeholder"' not in html and 'Review draft' not in html, (p,'unpublished legal content')
  assert c.headings==1, (p,c.headings)
  assert 'main' in c.ids,p
  for route in required_routes:
@@ -37,3 +40,4 @@ for p in pages:
     assert u.fragment in other.ids,(p,link)
  print(f'PASS {p.relative_to(ROOT)}')
 print(f'{len(pages)} pages: all internal assets, links and anchors resolve.')
+

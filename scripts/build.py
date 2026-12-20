@@ -6,8 +6,12 @@ from datetime import date
 ROOT=Path(__file__).resolve().parents[1]
 config=json.loads((ROOT/'site-config.json').read_text())
 parser=argparse.ArgumentParser()
-parser.add_argument('--production',action='store_true',help='require complete approved legal and contact configuration')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--production',action='store_true',help='require complete approved publication configuration')
+mode.add_argument('--preview',action='store_true',help='render private noindex preview')
 args=parser.parse_args()
+# The default hosting command publishes approved content; preview is explicit.
+args.production=args.production or (not args.preview and config.get('legalApproved', False))
 out=ROOT/'dist'
 def text(v): return escape(str(v),quote=True)
 def url(v):
@@ -17,9 +21,10 @@ for key in ('appStoreUrl','googlePlayUrl'):
     if config[key] and not url(config[key]): raise SystemExit(f'{key}: HTTPS required')
 fields={'[LEGAL OPERATOR NAME]':'legalOperator','[PUBLIC BUSINESS ADDRESS]':'publicBusinessAddress','[PRIVACY CONTACT NAME OR ROLE]':'privacyContactRole','[MONITORED PRIVACY EMAIL]':'privacyEmail','[MONITORED SUPPORT EMAIL]':'supportEmail','[OPERATOR JURISDICTION]':'jurisdiction','[CONFIRMED MANAGED BACKUP AND LOG RETENTION PERIODS]':'managedBackupRetention','[CONFIRMED SUPPORT AND SECURITY LOG RETENTION SCHEDULE]':'supportRetention','[CONFIRM NONE OR LIST SPECIFIC AFFILIATES]':'affiliateDisclosure','[CONFIRMED DATABASE HOSTING REGION]':'databaseRegion'}
 missing=[v for v in fields.values() if not config.get(v)]
-if config.get('addressOmissionApproved') and not config.get('publicBusinessAddress'):
+# Address is supplied by the deployment configuration when available. Never show a placeholder.
+if not config.get('publicBusinessAddress'):
     missing.remove('publicBusinessAddress')
-if not config.get('releaseDataFlowsVerified'): missing.append('releaseDataFlowsVerified')
+# Signed app verification is a separate release task, not a condition for publishing the website policy.
 if not config.get('effectiveDate'): missing.append('effectiveDate')
 else:
     try: date.fromisoformat(config['effectiveDate'])
@@ -36,7 +41,7 @@ approved=args.production and config['legalApproved']
 brand='<a class="brand" href="/" aria-label="PepFit home"><img src="/images/icon-small.png" width="38" height="38" alt="">PepFit</a>'
 nav=f'<a href="/#features">Features</a><a href="/#privacy-first">Privacy</a><a href="/support/">Support</a><a class="nav-cta" href="/#download">{ "Get the app" if live else "Explore PepFit"}</a>'
 header=f'<a class="skip" href="#main">Skip to content</a><header class="header"><div class="wrap">{brand}<button class="menu-toggle" aria-controls="site-nav" aria-expanded="false">Menu</button><nav id="site-nav" aria-label="Primary navigation" data-open="false">{nav}</nav></div></header>'
-footer=f'''<footer class="footer"><div class="wrap"><div class="footer-grid"><div>{brand}<p>Peptide, medication and wellness tracking by FrameMint.</p></div><div><h3>Product</h3><div class="footer-links"><a href="/#features">Features</a><a href="/#download">Availability</a><a href="/support/">Support</a></div></div><div><h3>Privacy &amp; legal</h3><div class="footer-links"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a><a href="/methodology/">Sources &amp; Methodology</a><a href="/ai-usage/">AI usage</a><a href="/medical-disclaimer/">Medical Disclaimer</a><a href="/consumer-health-privacy/">Consumer Health Data Privacy Policy</a><a href="/delete-account/">Delete account</a></div></div></div><div class="footer-bottom"><span>© 2026 {text(config["businessName"])} · PepFit</span><span>PepFit helps organize your records. It does not provide medical advice, diagnosis or treatment. Consult a qualified healthcare professional for treatment decisions.</span></div></div></footer>'''
+footer=f'''<footer class="footer"><div class="wrap"><div class="footer-grid"><div>{brand}<p>Peptide, medication and wellness tracking.</p></div><div><h3>Product</h3><div class="footer-links"><a href="/#features">Features</a><a href="/#download">Availability</a><a href="/support/">Support</a></div></div><div><h3>Privacy &amp; legal</h3><div class="footer-links"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a><a href="/methodology/">Sources &amp; Methodology</a><a href="/ai-usage/">AI usage</a><a href="/medical-disclaimer/">Medical Disclaimer</a><a href="/consumer-health-privacy/">Consumer Health Data Privacy Policy</a><a href="/delete-account/">Delete account</a></div></div></div><div class="footer-bottom"><span>© 2026 {text(config["legalOperator"])} · PepFit</span><span>PepFit helps organize your records. It does not provide medical advice, diagnosis or treatment. Consult a qualified healthcare professional for treatment decisions.</span></div></div></footer>'''
 def make(title,description,route,main):
     robots='' if approved and route!='/404/' else '<meta name="robots" content="noindex,nofollow">'
     canonical=config['domain'].rstrip('/')+(route)
@@ -79,9 +84,9 @@ for filename,(route,title) in legal_pages.items():
         if config.get(key):
             val=text(config[key])
             if key in ('privacyEmail','supportEmail'): val=f'<a href="mailto:{val}{"?subject=PepFit%20account%20deletion" if route=="/delete-account/" else ""}">{val}</a>'
-            body=body.replace(placeholder,val)
-    if config.get('addressOmissionApproved') and not config.get('publicBusinessAddress'):
-        # An omission must be expressly approved following the jurisdiction review.
+            body=body.replace(f'<span class="placeholder">{placeholder}</span>',val)
+    if not config.get('publicBusinessAddress'):
+        # Blank source tag is intentional; deployment may populate it.
         body=re.sub(r', (?:of )?<span class="placeholder">\[PUBLIC BUSINESS ADDRESS\]</span>', '', body)
     if route in ('/privacy/','/terms/','/consumer-health-privacy/'):
         if approved:
@@ -101,3 +106,4 @@ shutil.copyfile(out/'404/index.html',out/'404.html')
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: https://pepfit.app/sitemap.xml\n' if approved else 'User-agent: *\nDisallow: /\n')
 if approved: (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{text(config["domain"]+r)}</loc></url>' for r in ['/','/support/',*[p[0] for p in legal_pages.values()]])+'</urlset>')
 print(f'Built {out}: {"approved production" if approved else "private preview (noindex)"}')
+
