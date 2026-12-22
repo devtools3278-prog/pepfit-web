@@ -8,10 +8,10 @@ config=json.loads((ROOT/'site-config.json').read_text())
 parser=argparse.ArgumentParser()
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--production',action='store_true',help='require complete approved publication configuration')
-mode.add_argument('--preview',action='store_true',help='render private noindex preview')
+mode.add_argument('--preview',action='store_true',help='render local noindex preview (not access-controlled)')
 args=parser.parse_args()
-# The default hosting command publishes approved content; preview is explicit.
-args.production=args.production or (not args.preview and config.get('legalApproved', False))
+# Hosting builds must fail closed. A draft is possible only with an explicit local preview command.
+args.production=not args.preview
 out=ROOT/'dist'
 def text(v): return escape(str(v),quote=True)
 def url(v):
@@ -20,10 +20,14 @@ def email(v): return bool(re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+',v))
 for key in ('appStoreUrl','googlePlayUrl'):
     if config[key] and not url(config[key]): raise SystemExit(f'{key}: HTTPS required')
 fields={'[LEGAL OPERATOR NAME]':'legalOperator','[PUBLIC BUSINESS ADDRESS]':'publicBusinessAddress','[PRIVACY CONTACT NAME OR ROLE]':'privacyContactRole','[MONITORED PRIVACY EMAIL]':'privacyEmail','[MONITORED SUPPORT EMAIL]':'supportEmail','[OPERATOR JURISDICTION]':'jurisdiction','[CONFIRMED MANAGED BACKUP AND LOG RETENTION PERIODS]':'managedBackupRetention','[CONFIRMED SUPPORT AND SECURITY LOG RETENTION SCHEDULE]':'supportRetention','[CONFIRM NONE OR LIST SPECIFIC AFFILIATES]':'affiliateDisclosure','[CONFIRMED DATABASE HOSTING REGION]':'databaseRegion'}
-missing=[v for v in fields.values() if not config.get(v)]
-# Address is supplied by the deployment configuration when available. Never show a placeholder.
-if not config.get('publicBusinessAddress'):
+missing=[v for v in fields.values() if not str(config.get(v) or '').strip()]
+# The full postal address is not public unless supplied. Location-only publication requires
+# an explicit operator decision and a verified city/region/country.
+address=config.get('publicBusinessAddress','').strip()
+location=config.get('operatorLocation','').strip()
+if not address and config.get('addressOmissionApproved') is True and location:
     missing.remove('publicBusinessAddress')
+    config['publicBusinessAddress']=location
 # Signed app verification is a separate release task, not a condition for publishing the website policy.
 if not config.get('effectiveDate'): missing.append('effectiveDate')
 else:
@@ -62,7 +66,7 @@ faq=[
 faq_html=''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in faq)
 stores=''.join(f'<a class="btn btn-accent" href="{text(config[k])}">{label}</a>' for k,label in [('appStoreUrl','App Store'),('googlePlayUrl','Google Play')] if config[k])
 availability='App available on the linked store(s).' if live else 'Contact us for iOS and Android availability.'
-cloudnote='<p style="margin-top:18px">Optional structured cloud backup is off by default. Photos, documents, AI conversations and imported platform-health samples are excluded from synchronization.</p>' if config['cloudSyncAvailable'] else '<p style="margin-top:18px">Optional cloud synchronization, where available, requires a separate opt-in. Original photos and documents are not synchronized.</p>'
+cloudnote='<p style="margin-top:18px">Where available, optional structured cloud backup is off by default. Photos, documents, AI conversations and imported platform-health samples are excluded from synchronization.</p>' if config['cloudSyncAvailable'] else '<p style="margin-top:18px">Optional cloud synchronization, where available, requires a separate opt-in. Original photos and documents are not synchronized.</p>'
 main=f'''<main id="main">
 <section class="hero"><div class="wrap hero-inner"><div class="hero-copy"><h1>Peptides.<br><span>Tracked.</span></h1><p>A personal peptide and GLP-1 tracker. Organize your protocols, recorded doses, vial inventory, lab results and wellness in one place.</p><div class="actions"><a class="btn btn-primary" href="/#{"download" if live else "features"}">{"Get PepFit" if live else "Explore PepFit"}</a><a class="btn btn-outline" href="/#privacy-first">Privacy</a></div><p class="status">{availability}</p></div><div class="hero-mark"><img src="/images/vial.webp" width="520" height="910" alt="PepFit black glass vial with silver molecular emblem" fetchpriority="high"></div></div></section>
 <section class="section features" id="features"><div class="wrap"><div class="intro"><h2>Your peptide journal.<br>Beyond the dose.</h2><p>Keep your medication records, daily wellness and personal progress together without juggling multiple apps.</p></div><div class="feature-grid">
@@ -79,14 +83,14 @@ make('Support | PepFit','Help with PepFit accounts, records and privacy.','/supp
 legal_pages={'PepFit-Privacy-Policy.html':('/privacy/','Privacy Policy'),'PepFit-Terms-and-Conditions.html':('/terms/','Terms of Service'),'PepFit-Delete-Account.html':('/delete-account/','Delete Your PepFit Account'),'PepFit-Consumer-Health-Privacy.html':('/consumer-health-privacy/','Consumer Health Data Privacy Policy'),'PepFit-Sources-and-Methodology.html':('/methodology/','Sources & Methodology'),'PepFit-Medical-Disclaimer.html':('/medical-disclaimer/','Medical Disclaimer'),'PepFit-AI-Usage.html':('/ai-usage/','AI Usage')}
 for filename,(route,title) in legal_pages.items():
     body=(ROOT/'src/legal'/filename).read_text().replace('<main>','<main id="main" class="legal">',1)
-    body=re.sub(r'href="https://pepfit\.app(/(?:privacy|terms|delete-account|consumer-health-privacy|support))?/?"', lambda m: 'href="'+(m.group(1) or '/')+'"',body)
+    body=re.sub(r'href="https://pepfit\.app(/(?:privacy|terms|delete-account|consumer-health-privacy|support))?/?"', lambda m: 'href="'+((m.group(1)+'/') if m.group(1) else '/')+'"',body)
     for placeholder,key in fields.items():
         if config.get(key):
             val=text(config[key])
             if key in ('privacyEmail','supportEmail'): val=f'<a href="mailto:{val}{"?subject=PepFit%20account%20deletion" if route=="/delete-account/" else ""}">{val}</a>'
             body=body.replace(f'<span class="placeholder">{placeholder}</span>',val)
     if not config.get('publicBusinessAddress'):
-        # Blank source tag is intentional; deployment may populate it.
+        # An unconfigured local preview may omit the address; production was validated above.
         body=re.sub(r', (?:of )?<span class="placeholder">\[PUBLIC BUSINESS ADDRESS\]</span>', '', body)
     if route in ('/privacy/','/terms/','/consumer-health-privacy/'):
         if approved:
@@ -99,11 +103,11 @@ for filename,(route,title) in legal_pages.items():
         body=body.replace('The initial release does not', 'PepFit does not currently')
         body=body.replace('Preferences and any separate earlier development database are not affected by this reset.', 'Preferences and data outside the current database are not affected by this reset.')
         body=body.replace('Preferences and earlier development databases are retained;', 'Preferences and data outside the current database are retained;')
-        if re.search(r'\[[A-Z][A-Z0-9 /,.&-]{3,100}\]',body): raise SystemExit(f'Unfilled legal placeholder in {filename}')
+        if re.search(r'\[[A-Z][A-Z0-9 /,.&-]{3,100}\]',body) or 'class="placeholder"' in body: raise SystemExit(f'Unfilled legal placeholder in {filename}')
     make(f'{title} | PepFit',f'{title} for PepFit peptide, medication and wellness tracking.',route,body)
 make('Page not found | PepFit','The requested page could not be found.','/404/','<main id="main" class="error-page"><div class="wrap"><h1>Page not found.</h1><p>The page may have moved or the address may be incorrect.</p><a class="btn btn-accent" href="/">Return home</a></div></main>')
 shutil.copyfile(out/'404/index.html',out/'404.html')
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: https://pepfit.app/sitemap.xml\n' if approved else 'User-agent: *\nDisallow: /\n')
 if approved: (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{text(config["domain"]+r)}</loc></url>' for r in ['/','/support/',*[p[0] for p in legal_pages.values()]])+'</urlset>')
-print(f'Built {out}: {"approved production" if approved else "private preview (noindex)"}')
+print(f'Built {out}: {"approved production" if approved else "local preview (noindex; not access-controlled)"}')
 

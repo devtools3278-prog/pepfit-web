@@ -18,5 +18,6 @@
   "businessType": "Individual",
   "databaseRegion": "US East (Northern Virginia), United States",
   "releaseDataFlowsVerified": false,
-  "addressOmissionApproved": false
+  "addressOmissionApproved": true,
+  "operatorLocation": "Indore, Madhya Pradesh, India"
 }
