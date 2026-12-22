@@ -26,3 +26,5 @@ The site uses the supplied PepFit vial artwork, not generated mock app screens.
 ## Deployment handoff
 
 The source of truth is `nndnot-netizen/pepfit-web:main`. The deployment fork `devtools3278-prog/pepfit-web:main` must be synchronized with the parent after each approved update. In Cloudflare Pages confirm the production repository and branch, build command `python3 scripts/build.py --production && python3 scripts/check.py`, and output directory `dist`. Confirm the successful deployment commit matches the synchronized fork head. If the production domain still serves a previous draft, retry the production deployment (and invalidate cached HTML if necessary), then verify all nine public routes and the not-found page. A GitHub merge or a successful preview alone is not proof of publication.
+
+For privacy appeals, provide a written decision within the applicable statutory period; if denied, include the relevant regulator’s complaint mechanism where required (e.g. Washington's 45-day appeal response and Attorney General complaint link under RCW 19.373.040). Keep these operational instructions internal, not repeated on public legal pages.
